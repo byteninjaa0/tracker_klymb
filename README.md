@@ -2,14 +2,12 @@
 
 Gamified mission board for the Klymb team. One shared board for Suyash, Sohail and Sarthak.
 
-- `index.html`: the whole app (team-server mode on).
-- `netlify/functions/state.mjs`: Netlify Function at `/api/state` that stores the board in Neon Postgres (`quest_state` table, created automatically).
+- `public/index.html`: the whole app (team-server mode on).
+- `functions/api/state.js`: Cloudflare Pages Function at `/api/state` that stores the board in Neon Postgres (`quest_state` table, created automatically).
 
-## Environment variables (Netlify → Site configuration → Environment variables)
+## Deploy (Cloudflare Pages)
 
-| Name | What |
-| --- | --- |
-| `NETLIFY_DATABASE_URL` | Neon connection string (added automatically by Netlify DB / the Neon extension; `DATABASE_URL` also works) |
-| `QUEST_KEY` | The team access key people type on the unlock screen |
+- Framework preset: None · Build command: *(empty)* · Build output directory: `public`
+- Variables and Secrets (as **Secret**): `DATABASE_URL` = Neon connection string, `QUEST_KEY` = the team access key people type on the unlock screen.
 
 Saves use a revision number, so if two people edit at once the second one is asked to retry instead of overwriting.

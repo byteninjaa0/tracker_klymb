@@ -1,11 +1,9 @@
-// Shared board storage for Klymb Quest HQ (Netlify Function + Neon Postgres).
+// Shared board storage for Klymb Quest HQ (Cloudflare Pages Function + Neon Postgres).
 // GET  /api/state                     -> { revision, state }  (state is null until the first save)
 // PUT  /api/state {revision, state}   -> { revision }         (409 if a teammate saved first)
 // Every request needs the header  X-Quest-Key: <QUEST_KEY>
+// Environment variables (Pages → Settings → Variables and Secrets): DATABASE_URL, QUEST_KEY
 import { neon } from '@neondatabase/serverless';
-import { timingSafeEqual, createHash } from 'node:crypto';
-
-export const config = { path: '/api/state' };
 
 const MAX_BYTES = 2_000_000;
 let ready = null;
@@ -14,10 +12,12 @@ const json = (status, body) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
 });
 
-function db() {
-  const url = process.env.NETLIFY_DATABASE_URL || process.env.DATABASE_URL;
-  if (!url) throw new Error('No database URL configured');
-  return neon(url);
+async function sha(s) { return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }
+async function keyOk(given, expected) {
+  if (!given || !expected) return false;
+  const a = await sha(given), b = await sha(expected);
+  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
 }
 
 async function ensureTable(sql) {
@@ -35,29 +35,22 @@ async function ensureTable(sql) {
   return ready;
 }
 
-function keyOk(given) {
-  const expected = process.env.QUEST_KEY;
-  if (!expected || !given) return false;
-  const a = createHash('sha256').update(given).digest();
-  const b = createHash('sha256').update(expected).digest();
-  return timingSafeEqual(a, b);
-}
-
 const looksValid = s => s && typeof s === 'object' && s.version === 1 && Array.isArray(s.tasks) &&
   Array.isArray(s.log) && Array.isArray(s.campaigns) && s.xp && typeof s.xp === 'object' && s.brief && typeof s.brief === 'object';
 
-export default async (req) => {
-  if (!process.env.QUEST_KEY) return json(500, { error: 'QUEST_KEY is not configured' });
-  if (!keyOk(req.headers.get('x-quest-key'))) return json(401, { error: 'Invalid access key' });
+export async function onRequest({ request, env }) {
+  if (!env.QUEST_KEY) return json(500, { error: 'QUEST_KEY is not configured' });
+  if (!env.DATABASE_URL) return json(500, { error: 'DATABASE_URL is not configured' });
+  if (!(await keyOk(request.headers.get('x-quest-key'), env.QUEST_KEY))) return json(401, { error: 'Invalid access key' });
   try {
-    const sql = db();
+    const sql = neon(env.DATABASE_URL);
     await ensureTable(sql);
-    if (req.method === 'GET') {
+    if (request.method === 'GET') {
       const [row] = await sql`SELECT revision, state FROM quest_state WHERE id = 1`;
       return json(200, { revision: row.revision, state: row.state });
     }
-    if (req.method === 'PUT') {
-      const text = await req.text();
+    if (request.method === 'PUT') {
+      const text = await request.text();
       if (text.length > MAX_BYTES) return json(413, { error: 'State too large' });
       let body; try { body = JSON.parse(text); } catch { return json(400, { error: 'Bad JSON' }); }
       const { revision, state } = body || {};
@@ -74,4 +67,4 @@ export default async (req) => {
     console.error(e);
     return json(500, { error: 'Server error' });
   }
-};
+}
