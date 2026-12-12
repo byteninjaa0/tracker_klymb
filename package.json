@@ -2,8 +2,5 @@
   "name": "klymb-quest-hq",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
-  "dependencies": {
-    "@neondatabase/serverless": "^1.0.0"
-  }
+  "engines": { "node": ">=20" }
 }

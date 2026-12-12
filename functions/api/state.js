@@ -3,10 +3,26 @@
 // PUT  /api/state {revision, state}   -> { revision }         (409 if a teammate saved first)
 // Every request needs the header  X-Quest-Key: <QUEST_KEY>
 // Environment variables (Pages → Settings → Variables and Secrets): DATABASE_URL, QUEST_KEY
-import { neon } from '@neondatabase/serverless';
 
 const MAX_BYTES = 2_000_000;
 let ready = null;
+
+// Minimal client for Neon's HTTPS SQL endpoint (same protocol as @neondatabase/serverless), so no npm packages are needed.
+function neon(connectionString) {
+  const host = new URL(connectionString).hostname.replace(/^[^.]+\./, 'api.');
+  const endpoint = 'https://' + host + '/sql';
+  return async (strings, ...values) => {
+    let query = strings[0];
+    for (let i = 0; i < values.length; i++) query += '$' + (i + 1) + strings[i + 1];
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Neon-Connection-String': connectionString, 'Neon-Raw-Text-Output': 'true', 'Neon-Array-Mode': 'false' },
+      body: JSON.stringify({ query, params: values.map(v => v == null ? null : String(v)) })
+    });
+    if (!res.ok) throw new Error('Neon ' + res.status + ': ' + (await res.text()).slice(0, 300));
+    return (await res.json()).rows || [];
+  };
+}
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
@@ -47,7 +63,7 @@ export async function onRequest({ request, env }) {
     await ensureTable(sql);
     if (request.method === 'GET') {
       const [row] = await sql`SELECT revision, state FROM quest_state WHERE id = 1`;
-      return json(200, { revision: row.revision, state: row.state });
+      return json(200, { revision: Number(row.revision), state: row.state == null ? null : JSON.parse(row.state) });
     }
     if (request.method === 'PUT') {
       const text = await request.text();
@@ -60,7 +76,7 @@ export async function onRequest({ request, env }) {
         WHERE id = 1 AND revision = ${revision}
         RETURNING revision`;
       if (!rows.length) return json(409, { error: 'Revision conflict' });
-      return json(200, { revision: rows[0].revision });
+      return json(200, { revision: Number(rows[0].revision) });
     }
     return json(405, { error: 'Method not allowed' });
   } catch (e) {
