@@ -5,6 +5,10 @@ Gamified mission board for the Klymb team. One shared board for Suyash, Sohail a
 - `public/index.html`: the whole app (team-server mode on).
 - `functions/api/state.js`: Cloudflare Pages Function at `/api/state` that stores the board in Neon Postgres (`quest_state` table, created automatically).
 
+## Phone app (PWA)
+
+Quest HQ is an installable web app: open https://klymb-quest.pages.dev in Chrome on Android and tap **Install** (on the Today screen or in Me), or use Chrome's ⋮ menu → **Add to Home screen / Install app**. Files: `public/manifest.webmanifest`, `public/sw.js` (network-first pages, offline shell, never caches `/api/*`), `public/icons/`.
+
 ## Deploy (Cloudflare Pages)
 
 - Framework preset: None · Build command: *(empty)* · Build output directory: `public`
