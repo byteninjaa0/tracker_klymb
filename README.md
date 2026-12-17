@@ -14,4 +14,18 @@ Gamified mission board for the Klymb team. One shared board for Suyash, Sohail a
 
 Open a mission → **📨 Send to…** → pick a teammate (optional message). It stays with the sender until the teammate taps **Accept** on their Today screen; then it moves to their path. **Decline** sends it back. Creating a new mission for someone else sends them a request the same way.
 
+## Widget API (`/api/widget/*`)
+
+Token-protected JSON API for a phone widget. Send `Authorization: Bearer <WIDGET_TOKEN>`; the team access key is not accepted here. CORS is open (`*`), no cookies.
+
+| Method | Path | Body | Returns |
+| --- | --- | --- | --- |
+| GET | `/api/widget/missions` | | Today's missions for the widget owner: open ones due today or earlier, then ones finished today |
+| POST | `/api/widget/missions` | `{"title": "..."}` | 201 + the new mission (P2, due today, area Growth) |
+| PATCH | `/api/widget/missions/:id` | `{"status": "done" \| "todo"}` | The mission. `done` awards XP like the board; `todo` undoes a completion from today |
+
+Mission shape: `{id, title, status: "todo"|"done", priority, due, url}`. Errors are `{"error": "..."}` with 400/401/403/404/405/409/500.
+
+Settings in Cloudflare Pages: `WIDGET_TOKEN` (Secret, 32+ characters, required), `WIDGET_OWNER` (optional: Suyash, Sohail or Sarthak; default Sohail). `/#m=<id>` opens a mission in the app.
+
 Saves use a revision number, so if two people edit at once the second one is asked to retry instead of overwriting.
