@@ -16,7 +16,7 @@ Open a mission → **📨 Send to…** → pick a teammate (optional message). I
 
 ## Widget API (`/api/widget/*`)
 
-Token-protected JSON API for a phone widget. Send `Authorization: Bearer <WIDGET_TOKEN>`; the team access key is not accepted here. CORS is open (`*`), no cookies.
+Public JSON API for a phone widget: **no auth** on these routes, so anyone with the address can read and change the widget owner's missions due today. The team access key still guards `/api/state` and the board. CORS is open (`*`), no cookies. Set `WIDGET_API=off` in Cloudflare Pages to switch it off.
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
@@ -24,8 +24,8 @@ Token-protected JSON API for a phone widget. Send `Authorization: Bearer <WIDGET
 | POST | `/api/widget/missions` | `{"title": "..."}` | 201 + the new mission (P2, due today, area Growth) |
 | PATCH | `/api/widget/missions/:id` | `{"status": "done" \| "todo"}` | The mission. `done` awards XP like the board; `todo` undoes a completion from today |
 
-Mission shape: `{id, title, status: "todo"|"done", priority, due, url}`. Errors are `{"error": "..."}` with 400/401/403/404/405/409/500.
+Mission shape: `{id, title, status: "todo"|"done", priority, due, url}`. Errors are `{"error": "..."}` with 400/403/404/405/409/500.
 
-Settings in Cloudflare Pages: `WIDGET_TOKEN` (Secret, 32+ characters, required), `WIDGET_OWNER` (optional: Suyash, Sohail or Sarthak; default Sohail). `/#m=<id>` opens a mission in the app.
+Settings in Cloudflare Pages: `WIDGET_OWNER` (optional: Suyash, Sohail or Sarthak; default Sohail), `WIDGET_API=off` to disable. Titles are limited to 200 characters. `/#m=<id>` opens a mission in the app.
 
 Saves use a revision number, so if two people edit at once the second one is asked to retry instead of overwriting.

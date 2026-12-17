@@ -1,13 +1,11 @@
-// Widget API gate: CORS for every response, OPTIONS preflight, and a Bearer token (WIDGET_TOKEN).
-// The team access key (QUEST_KEY) is not used or accepted here; /api/state keeps its own check.
-import { CORS, fail, tokenOk, HttpError } from '../../../lib/board.js';
+// Public widget API: no auth on /api/widget/* (by request). CORS on every response and OPTIONS preflight.
+// The team access key gate stays on /api/state; nothing here reads or accepts it.
+// Set WIDGET_API=off in Cloudflare Pages to switch these routes off.
+import { CORS, fail, HttpError } from '../../../lib/board.js';
 
 export async function onRequest({ request, env, next }) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (!env.WIDGET_TOKEN || env.WIDGET_TOKEN.length < 32) return fail(500, 'WIDGET_TOKEN is not configured');
-  const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') || '');
-  if (!m) return fail(401, 'Missing bearer token');
-  if (!(await tokenOk(m[1], env.WIDGET_TOKEN))) return fail(401, 'Invalid token');
+  if (String(env.WIDGET_API || '').toLowerCase() === 'off') return fail(404, 'The widget API is switched off');
   try {
     const res = await next();
     const out = new Response(res.body, res);

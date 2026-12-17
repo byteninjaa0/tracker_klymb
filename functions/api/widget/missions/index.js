@@ -13,7 +13,7 @@ export async function onRequest({ request, env }) {
     try { body = await request.json(); } catch { return fail(400, 'Body must be JSON: {"title": "..."}'); }
     const title = typeof body?.title === 'string' ? body.title.trim() : '';
     if (!title) return fail(400, 'title is required');
-    if (title.length > 140) return fail(400, 'title must be 140 characters or fewer');
+    if (title.length > 200) return fail(400, 'title must be 200 characters or fewer');
     const t = await updateBoard(env, state => ({ ...createMission(state, who, title) }));
     return json(201, toMission(t, 'todo', origin));
   }
