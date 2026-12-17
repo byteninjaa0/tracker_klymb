@@ -12,7 +12,8 @@ Quest HQ is an installable web app: open https://klymb-quest.pages.dev in Chrome
 ## Deploy (Cloudflare Pages)
 
 - Framework preset: None · Build command: *(empty)* · Build output directory: `public`
-- Variables and Secrets (as **Secret**): `DATABASE_URL` = Neon connection string, `QUEST_KEY` = the team access key people type on the unlock screen.
+- Variables and Secrets (as **Secret**): `DATABASE_URL` = Neon connection string.
+- The board is **open: no access key**. Anyone with the link can view and edit it. To bring the unlock screen back, set `REQUIRE_KEY=on` (and keep `QUEST_KEY` as the key), then redeploy.
 
 ## Handing off missions
 
@@ -20,7 +21,7 @@ Open a mission → **📨 Send to…** → pick a teammate (optional message). I
 
 ## Widget API (`/api/widget/*`)
 
-Public JSON API for a phone widget: **no auth** on these routes, so anyone with the address can read and change the widget owner's missions due today. The team access key still guards `/api/state` and the board. CORS is open (`*`), no cookies. Set `WIDGET_API=off` in Cloudflare Pages to switch it off.
+Public JSON API for a phone widget: **no auth** on these routes, so anyone with the address can read and change the widget owner's missions due today. The board itself is also open now (see Deploy). CORS is open (`*`), no cookies. Set `WIDGET_API=off` in Cloudflare Pages to switch it off.
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |

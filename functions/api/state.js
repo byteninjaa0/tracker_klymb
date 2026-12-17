@@ -1,16 +1,16 @@
 // Shared board storage for Klymb Quest HQ (Cloudflare Pages Function + Neon Postgres).
 // GET  /api/state                     -> { revision, state }  (state is null until the first save)
 // PUT  /api/state {revision, state}   -> { revision }         (409 if a teammate saved first)
-// Every request needs the header  X-Quest-Key: <QUEST_KEY>
-// Environment variables (Pages → Settings → Variables and Secrets): DATABASE_URL, QUEST_KEY
+// Open by default (no key). With REQUIRE_KEY=on, every request needs the header  X-Quest-Key: <QUEST_KEY>
+// Environment variables (Pages → Settings → Variables and Secrets): DATABASE_URL; optional REQUIRE_KEY, QUEST_KEY
 
 const MAX_BYTES = 2_000_000;
 let ready = null;
 
 // Minimal client for Neon's HTTPS SQL endpoint (same protocol as @neondatabase/serverless), so no npm packages are needed.
-function neon(connectionString) {
+function neon(connectionString, override) {
   const host = new URL(connectionString).hostname.replace(/^[^.]+\./, 'api.');
-  const endpoint = 'https://' + host + '/sql';
+  const endpoint = override || 'https://' + host + '/sql';
   return async (strings, ...values) => {
     let query = strings[0];
     for (let i = 0; i < values.length; i++) query += '$' + (i + 1) + strings[i + 1];
@@ -55,11 +55,14 @@ const looksValid = s => s && typeof s === 'object' && s.version === 1 && Array.i
   Array.isArray(s.log) && Array.isArray(s.campaigns) && s.xp && typeof s.xp === 'object' && s.brief && typeof s.brief === 'object';
 
 export async function onRequest({ request, env }) {
-  if (!env.QUEST_KEY) return json(500, { error: 'QUEST_KEY is not configured' });
   if (!env.DATABASE_URL) return json(500, { error: 'DATABASE_URL is not configured' });
-  if (!(await keyOk(request.headers.get('x-quest-key'), env.QUEST_KEY))) return json(401, { error: 'Invalid access key' });
+  // The board is open (no access key) by request. Set REQUIRE_KEY=on in Cloudflare Pages to bring the QUEST_KEY gate back.
+  if (String(env.REQUIRE_KEY || '').toLowerCase() === 'on') {
+    if (!env.QUEST_KEY) return json(500, { error: 'QUEST_KEY is not configured' });
+    if (!(await keyOk(request.headers.get('x-quest-key'), env.QUEST_KEY))) return json(401, { error: 'Invalid access key' });
+  }
   try {
-    const sql = neon(env.DATABASE_URL);
+    const sql = neon(env.DATABASE_URL, env.NEON_HTTP_ENDPOINT);
     await ensureTable(sql);
     if (request.method === 'GET') {
       const [row] = await sql`SELECT revision, state FROM quest_state WHERE id = 1`;
